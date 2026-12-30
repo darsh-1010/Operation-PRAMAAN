@@ -112,11 +112,11 @@ class OCREngine:
         inv_scale = 1.0 / scale if scale != 1.0 else 1.0
 
         if raw_res:
-            first_item = raw_res[0]
+            first_item = raw_res[0] if (isinstance(raw_res, list) and len(raw_res) > 0) else raw_res
             if isinstance(first_item, dict) and ("rec_texts" in first_item or "rec_text" in first_item):
                 texts = first_item.get("rec_texts") or first_item.get("rec_text") or []
                 scores = first_item.get("rec_scores") or first_item.get("rec_score") or []
-                polys = first_item.get("dt_polys")
+                polys = first_item.get("dt_polys") or first_item.get("rec_polys")
                 boxes = first_item.get("rec_boxes")
 
                 for idx, t in enumerate(texts):
