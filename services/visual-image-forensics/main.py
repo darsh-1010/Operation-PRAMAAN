@@ -29,6 +29,11 @@ from app.voters import VoterResult
 from rate_limit import SCREEN_RATE_LIMIT, limiter
 from risk_engine_breaker import RISK_ENGINE_BREAKER
 
+# SECURITY.md #3: caps decoded pixels before Image.open()/.verify() actually decodes pixel
+# data, so a small file claiming an enormous resolution (decompression bomb) can't OOM the
+# process. Matches the frontend's fileGuard.ts ~30MP cap.
+Image.MAX_IMAGE_PIXELS = 30_000_000
+
 VOTERS = [noise_residual, reconstruction, tamper_model]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")

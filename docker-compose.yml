@@ -172,6 +172,7 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
       - pramaan-prometheus-data:/prometheus
 
   # Dashboards over Prometheus — datasource auto-provisioned (monitoring/grafana/

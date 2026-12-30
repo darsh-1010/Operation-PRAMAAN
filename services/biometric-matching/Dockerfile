@@ -14,6 +14,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 # Cache mount persists pip's download cache across builds (BuildKit-only — plain `docker
 # build` without BuildKit ignores --mount and just reinstalls, still correct, just slower).
+# pip's default per-read timeout (15s) is too short on a slow/flaky connection downloading
+# multi-hundred-MB wheels (torch-sized) — raise it so a slow link times out less eagerly than
+# it fails outright.
+ENV PIP_DEFAULT_TIMEOUT=100
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
 # Pre-download the DeepFace model weights this service actually uses (retinaface detector,

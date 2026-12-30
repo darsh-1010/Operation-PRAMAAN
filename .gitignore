@@ -16,6 +16,9 @@ build/
 
 # os
 .DS_Store
+# macOS AppleDouble resource-fork files — generated constantly on this exFAT external drive
+# and break Docker's build-context sync (xattr read fails on exFAT), see docs/DOCKER_OPTIMIZATION.md
+._*
 
 # graphify
 graphify-out/

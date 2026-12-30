@@ -1,9 +1,15 @@
+# syntax=docker/dockerfile:1
 FROM python:3.11-slim
 
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Cache mount persists pip's download cache across builds (BuildKit-only, see
+# docs/DOCKER_OPTIMIZATION.md).
+# pip's default per-read timeout (15s) is too short on a slow/flaky connection — raise it so
+# a slow link times out less eagerly than it fails outright.
+ENV PIP_DEFAULT_TIMEOUT=100
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
 COPY . .
 

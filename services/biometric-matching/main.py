@@ -46,6 +46,11 @@ from risk_engine_breaker import RISK_ENGINE_BREAKER
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
+# SECURITY.md #3: caps decoded pixels before Image.open().verify() actually decodes pixel
+# data, so a small file claiming an enormous resolution (decompression bomb) can't OOM the
+# process. Matches the frontend's fileGuard.ts ~30MP cap.
+Image.MAX_IMAGE_PIXELS = 30_000_000
+
 RISK_ENGINE_URL = os.environ.get("RISK_ENGINE_URL", "http://localhost:8004").rstrip("/")
 # Must equal risk-scoring-engine's RISK_TOKEN_BIOMETRIC.
 RISK_ENGINE_TOKEN = os.environ.get("RISK_ENGINE_TOKEN", "").strip()

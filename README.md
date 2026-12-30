@@ -109,7 +109,29 @@ risk-scoring-engine's `.env`:
 python -c "import secrets; print(secrets.token_urlsafe(36))"
 ```
 
+## Monitoring
+
+`docker compose up` also starts Prometheus (`http://localhost:9090`) and Grafana
+(`http://localhost:3001`, login `admin`/`admin`). All 4 backend services already expose
+`/metrics` (via `prometheus-fastapi-instrumentator`) and are scraped per
+[monitoring/prometheus.yml](monitoring/prometheus.yml); Grafana's datasource is
+auto-provisioned. See [docs/OBSERVABILITY_AND_CICD.md](docs/OBSERVABILITY_AND_CICD.md) for
+dashboards, alerting rules, and CI/CD.
+
 ## Security
 
 This system takes document/selfie uploads from the public. See [SECURITY.md](SECURITY.md)
-for the upload threat model and required guardrails before adding or changing any upload path.
+for the upload threat model, what's actually implemented today, and the open gaps.
+
+## Documentation index
+
+| File | What it covers |
+|---|---|
+| [API_CONTRACT.md](API_CONTRACT.md) | The `POST /screen` request/response shape every module implements, and how `risk-scoring-engine` consumes it |
+| [BUILDING_A_MODULE.md](BUILDING_A_MODULE.md) | How to extend a detection module's logic |
+| [SECURITY.md](SECURITY.md) | Upload threat model: what's implemented, what's still open |
+| [services/risk-scoring-engine/LEDGER.md](services/risk-scoring-engine/LEDGER.md) | How the blockchain decision ledger works |
+| [PRODUCTION_IMPROVEMENTS.md](PRODUCTION_IMPROVEMENTS.md) | Production-hardening work done so far, and what's deliberately deferred |
+| [docs/OBSERVABILITY_AND_CICD.md](docs/OBSERVABILITY_AND_CICD.md) | Grafana dashboards, Prometheus alerting, GitHub Actions CI/CD |
+| [docs/DOCKER_OPTIMIZATION.md](docs/DOCKER_OPTIMIZATION.md) | Docker layer-caching so a code change doesn't force a full image rebuild |
+| [GRAPHIFY.md](GRAPHIFY.md) | The codebase knowledge-graph tool wired into this repo |

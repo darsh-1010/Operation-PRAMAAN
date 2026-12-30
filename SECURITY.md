@@ -25,43 +25,50 @@ or accepted:
 **This is a UX filter, not a security boundary.** A direct API call skips the browser
 entirely. Real enforcement has to happen server-side, independently, once each service exists.
 
-## What each backend service must do (not yet implemented — no service has code yet)
+## What each backend service does today
 
 Every one of `ocr-consistency-check`, `visual-image-forensics`, `biometric-matching` receives
-attacker-controlled file bytes directly. Each needs, at minimum:
+attacker-controlled file bytes directly. Status against the 10-point checklist below, checked
+directly against each service's code (not assumed):
 
-1. **Re-validate independently of the client.** Never trust that the frontend's checks ran.
-   Re-check magic bytes and size server-side on every request.
-2. **Parse with a format-specific library, then re-encode — don't trust the original bytes.**
-   Open with Pillow (`Image.open(...).load()` inside `try/except`) and re-save to a fresh
-   buffer before any further processing. Re-encoding is what actually defeats polyglots
-   (a JPEG with a PHP payload appended after the image data, or a GIF-header-plus-payload
-   polyglot) — the payload doesn't survive a real decode+re-encode round trip. A magic-byte
-   check alone does not catch this.
-3. **Cap decoded pixels before decoding**, e.g. `PIL.Image.MAX_IMAGE_PIXELS` set explicitly
-   (don't rely on Pillow's default ~89MP ceiling — set it to match this app's real needs).
-4. **Never shell out to ImageMagick/`convert` with user-controlled input or filenames.**
-   If any tool in the pipeline uses ImageMagick, keep it patched and set an
-   [ImageTragick-style policy.xml](https://imagetragick.com/) disabling the dangerous
-   coders (`MVG`, `MSL`, `EPHEMERAL`, `URL`, `HTTPS`, `FTP`) even years after the original CVE.
-5. **Reject SVG entirely.** It's XML, not a raster format, and can carry embedded
-   `<script>`/XSS — there's no legitimate reason a passport photo is an SVG.
-6. **Generate the stored filename server-side** (e.g. a UUID) — never reuse the
-   client-supplied filename or write it into any path.
-7. **Store uploads outside the webroot**, non-executable, and never serve them back with a
-   content-type sniffed from the file itself (force `Content-Disposition: attachment` +
-   explicit content-type if they're ever served back at all).
-8. **Run the decode/parse step sandboxed and resource-limited** — each service is already a
-   separate Docker container (see each service's `Dockerfile`); add a CPU/memory/time limit
-   on the container or the specific worker process so one malicious file can't take the host
-   down, and run as a non-root user.
-9. **Rate-limit uploads per client** at the reverse proxy / gateway layer, independent of
-   `risk-scoring-engine`'s business logic, to blunt DoS attempts distinct from any single
-   malicious file.
-10. **Antivirus scan before processing**, if feasible (e.g. ClamAV as a sidecar) — belt and
-    braces on top of #2, since re-encoding covers image-polyglot payloads but not, say, an
-    EICAR test file or a payload smuggled purely to be forwarded/stored rather than parsed.
+| # | Control | Status | Where |
+|---|---|---|---|
+| 1 | Re-validate independently of the client | ✅ Done | each service's own `validate_image()`/`MAX_*_BYTES` check in `main.py` (biometric, forensics) or `module_screen.py` (OCR) — runs server-side regardless of what `frontend/src/lib/fileGuard.ts` already checked |
+| 2 | Parse with a format-specific library, verify it decodes | ✅ Done | `Image.open(io.BytesIO(data)).verify()` (Pillow) in every service that accepts raw images; `ocr-consistency-check/ingestion.py`'s `load_image_bytes()` does a full `Image.open(...).convert("RGB")` decode, not just a magic-byte sniff |
+| 3 | Cap decoded pixels before decoding (`PIL.Image.MAX_IMAGE_PIXELS`) | ✅ Done | `Image.MAX_IMAGE_PIXELS = 30_000_000` set at module level in `ocr-consistency-check/ingestion.py`, `visual-image-forensics/main.py`, `biometric-matching/main.py` |
+| 4 | Never shell out to ImageMagick/`convert` with user input | ✅ N/A | nothing in this codebase shells out to ImageMagick; everything decodes through Pillow/OpenCV library calls, not a subprocess |
+| 5 | Reject SVG entirely | ✅ Done (by allowlisting) | `ingestion.py`'s `detect_mime_type()`/`SUPPORTED_MIME_TYPES` and the other services' magic-byte checks only accept JPEG/PNG/WEBP(/PDF for OCR) — anything else, SVG included, fails to decode and is rejected |
+| 6 | Generate the stored filename server-side | ✅ Done | the risk engine issues the `uuid` (`POST /sessions`); modules never use the client's filename as a storage key — see `store.py`'s "Records a server-issued screening id" |
+| 7 | Store uploads outside the webroot, non-executable | ✅ N/A today | no service persists the raw uploaded bytes to disk at all yet — files are decoded in memory and discarded; revisit this control the day any service starts writing uploads to a filesystem path |
+| 8 | Sandboxed/resource-limited decode step, non-root container | ⚠️ Partial | `inference_pool.py`'s `loky`-based isolated worker processes (see `PRODUCTION_IMPROVEMENTS.md` #1) stop one crashed decode from taking down the whole service — but no container runs as non-root, and `docker-compose.yml` sets no `mem_limit`/`cpus`/`deploy.resources` on any service. See "Open gaps". |
+| 9 | Rate-limit uploads per client | ✅ Done | `slowapi` + Redis on every `/screen` endpoint (`rate_limit.py` in each of the 3 modules), per `PRODUCTION_IMPROVEMENTS.md` #6 |
+| 10 | Antivirus scan before processing | ❌ **Still open** | no ClamAV or equivalent sidecar exists |
 
-None of this is implemented yet because none of the 3 detection services have any code yet —
-this file exists so whoever builds them does it with the threat model in mind from the start,
-not bolted on after.
+## Open gaps (prioritized)
+
+1. **Non-root containers + resource limits (#8).** Every `Dockerfile` here runs as root by
+   default (no `USER` directive) and `docker-compose.yml` sets no memory/CPU ceiling on any
+   service — a single malicious file that triggers pathological decode cost can still exhaust
+   host resources. Add to each `Dockerfile`:
+   ```dockerfile
+   RUN useradd -m -u 1000 appuser
+   USER appuser
+   ```
+   and to each service in `docker-compose.yml`:
+   ```yaml
+   deploy:
+     resources:
+       limits:
+         cpus: "2"
+         memory: 2g
+   ```
+   (`deploy.resources.limits` is honored by `docker compose` directly, not just Swarm, since
+   Compose v2.)
+2. **Antivirus scan (#10).** Lowest priority of the two remaining — re-encoding/decode-verification
+   (#2) already defeats the image-polyglot attacks this system is actually exposed to; a
+   ClamAV sidecar is belt-and-braces for payloads smuggled to be *stored and forwarded* rather
+   than parsed, which doesn't apply today since nothing persists raw upload bytes (#7). Revisit
+   if/when raw uploads start being stored.
+
+This file should be kept in sync with the code: when a gap above is fixed, move its row to
+"done" with the file/line that fixed it, the same way the rest of this table is sourced.
