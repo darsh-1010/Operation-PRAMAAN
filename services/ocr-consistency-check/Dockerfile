@@ -18,12 +18,22 @@ ENV TESSDATA_PREFIX=/app/tessdata
 
 COPY requirements.txt .
 # Cache mount persists pip's download cache across builds (BuildKit-only, see
-# docs/DOCKER_OPTIMIZATION.md) — paddlepaddle/opencv wheels are large, re-downloading them on
+# docs/INFRASTRUCTURE.md) — paddlepaddle/opencv wheels are large, re-downloading them on
 # every requirements.txt change is the expensive case this avoids.
 # pip's default per-read timeout (15s) is too short on a slow/flaky connection downloading
 # multi-hundred-MB wheels — raise it so a slow link times out less eagerly than it fails outright.
 ENV PIP_DEFAULT_TIMEOUT=100
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+
+# Pre-download the PaddleOCR model weights this service actually uses (PP-OCRv6_small_det +
+# PP-OCRv6_small_rec) so they're baked into the image instead of being fetched from
+# HuggingFace on first request. Without this, every fresh container cold-downloads them at
+# startup (see ocr_engine.py's OCREngine._initialize — same race/slow-startup class of bug
+# already fixed for DeepFace's weights in biometric-matching's Dockerfile).
+RUN FLAGS_use_mkldnn=0 FLAGS_enable_pir_api=0 python -c "\
+from paddleocr import PaddleOCR; \
+PaddleOCR(text_detection_model_name='PP-OCRv6_small_det', text_recognition_model_name='PP-OCRv6_small_rec', \
+enable_mkldnn=False, use_doc_unwarping=False, use_doc_orientation_classify=False, use_textline_orientation=False)"
 
 COPY tessdata/ ./tessdata/
 COPY . .

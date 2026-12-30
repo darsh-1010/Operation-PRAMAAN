@@ -542,13 +542,14 @@ closes the gaps that remain, and tells you exactly what to change.
 
 ## Apply-this-now checklist (ordered by effort : impact)
 
-| # | Change | Effort | Impact |
-|---|---|---|---|
-| 1 | Add a pip **BuildKit cache mount** to `ocr-consistency-check`, `visual-image-forensics`, `risk-scoring-engine` (biometric-matching already has one) | 1 line each | Large — re-installs after a `requirements.txt` change go from "re-download everything from PyPI" to "re-link from local cache", especially huge for `paddlepaddle`/`torch` wheels (100s of MB) |
-| 2 | Move the 41MB `services/visual-image-forensics/models/sidtd_efficientnet_b3.pth` checkpoint into its **own `COPY` layer**, before `COPY . .` | 1 line | Medium — stops a 41MB layer re-hash/re-copy on every code-only change to that service |
-| 3 | Same for `services/ocr-consistency-check/tessdata/` (8.5MB of language packs) | 1 line | Small-medium — same mechanism, smaller payoff |
-| 4 | Add `type=gha` BuildKit cache export/import to the CI workflow — see [Part 1 §3.2](#32-only-buildingpushing-images-for-services-that-actually-changed) | a few lines in the workflow, not the Dockerfile | Large for CI specifically — local `docker compose build` already reuses layers from disk; CI runners start empty every time unless told to pull a cache |
-| 5 | Multi-stage builds | — | **Skipped on purpose, see "Why not multi-stage builds" below** |
+| # | Change | Status | Effort | Impact |
+|---|---|---|---|---|
+| 1 | Add a pip **BuildKit cache mount** to `ocr-consistency-check`, `visual-image-forensics`, `risk-scoring-engine` (biometric-matching already had one) | ✅ Done | 1 line each | Large — re-installs after a `requirements.txt` change go from "re-download everything from PyPI" to "re-link from local cache", especially huge for `paddlepaddle`/`torch` wheels (100s of MB) |
+| 2 | Pre-bake PaddleOCR's models into `ocr-consistency-check` at build time | ✅ Done, verified live | ~5 lines | Large — confirmed by actually running it: startup went from 60+s cold-downloading from HuggingFace to ~4s, and removes a dependency on HuggingFace being reachable at container start |
+| 3 | Move the 41MB `services/visual-image-forensics/models/sidtd_efficientnet_b3.pth` checkpoint into its **own `COPY` layer**, before `COPY . .` | ✅ Done | 1 line | Medium — stops a 41MB layer re-hash/re-copy on every code-only change to that service |
+| 4 | Same for `services/ocr-consistency-check/tessdata/` (8.5MB of language packs) | ✅ Done | 1 line | Small-medium — same mechanism, smaller payoff |
+| 5 | Add `type=gha` BuildKit cache export/import to the CI workflow — see [Part 1 §3.2](#32-only-buildingpushing-images-for-services-that-actually-changed) | Not yet done (no CI exists yet) | a few lines in the workflow, not the Dockerfile | Large for CI specifically — local `docker compose build` already reuses layers from disk; CI runners start empty every time unless told to pull a cache |
+| 6 | Multi-stage builds | Skipped on purpose | — | **See "Why not multi-stage builds" below** |
 
 Everything below explains the mechanism so you know why, not just what.
 
@@ -689,6 +690,30 @@ with `--cache-from/--cache-to` on the `docker buildx build` invocation (BuildKit
 layer-cache export, covered in [Part 1 §3.2](#32-only-buildingpushing-images-for-services-that-actually-changed)
 — the two are complementary: cache mounts speed up *local* rebuilds, `--cache-from/--cache-to`
 speeds up *CI* rebuilds).
+
+## 2.5 PaddleOCR's own models weren't baked in either — confirmed by actually running the stack
+
+Verified live, not just by reading code: on first `docker compose up`, `ocr-consistency-check`
+took 60+ seconds to become healthy and its logs showed it cold-downloading
+`PP-OCRv6_small_det`/`PP-OCRv6_small_rec` from HuggingFace — the exact same race/slow-startup
+class of bug the DeepFace fix below already solved for `biometric-matching`, just not applied
+here yet. On a slow connection this is also exactly the kind of download that can hit the §0
+timeout problem.
+
+Fixed the same way as DeepFace — added to `services/ocr-consistency-check/Dockerfile`, right
+after `pip install`:
+```dockerfile
+RUN FLAGS_use_mkldnn=0 FLAGS_enable_pir_api=0 python -c "\
+from paddleocr import PaddleOCR; \
+PaddleOCR(text_detection_model_name='PP-OCRv6_small_det', text_recognition_model_name='PP-OCRv6_small_rec', \
+enable_mkldnn=False, use_doc_unwarping=False, use_doc_orientation_classify=False, use_textline_orientation=False)"
+```
+(the kwargs must exactly match `ocr_engine.py`'s `OCREngine._initialize()` — if that function's
+init args ever change, this line needs to change with it, or the build-time download won't
+match what's requested at runtime and it'll just re-download anyway.)
+
+Re-verified after the fix: the same container restart initialized PaddleOCR in ~4 seconds with
+zero HTTP requests to huggingface.co in the logs.
 
 ## 3. Large binary model files inside `COPY . .`
 

@@ -5,7 +5,7 @@ WORKDIR /app
 
 COPY requirements.txt .
 # Cache mount persists pip's download cache across builds (BuildKit-only, see
-# docs/DOCKER_OPTIMIZATION.md).
+# docs/INFRASTRUCTURE.md).
 # pip's default per-read timeout (15s) is too short on a slow/flaky connection — raise it so
 # a slow link times out less eagerly than it fails outright.
 ENV PIP_DEFAULT_TIMEOUT=100
