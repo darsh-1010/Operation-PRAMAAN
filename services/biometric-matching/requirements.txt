@@ -6,11 +6,12 @@ httpx>=0.27.0
 psycopg2-binary>=2.9.9
 
 # liveness + face embedding / matching
+# Nothing in this service imports torch/torchvision directly — deepface here runs on the
+# tf-keras backend (see the ArcFace/retinaface/Fasnet build_model calls in the Dockerfile),
+# so the torch wheels were ~1GB of dead weight in every image.
 opencv-python-headless
 numpy
 pillow
-torch
-torchvision
 deepface
 tf-keras
 

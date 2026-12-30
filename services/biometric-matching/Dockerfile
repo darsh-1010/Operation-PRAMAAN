@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -11,7 +12,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Cache mount persists pip's download cache across builds (BuildKit-only — plain `docker
+# build` without BuildKit ignores --mount and just reinstalls, still correct, just slower).
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+
+# Pre-download the DeepFace model weights this service actually uses (retinaface detector,
+# ArcFace embedding, Fasnet anti-spoofing) so they're baked into the image instead of being
+# fetched from GitHub on first request. Without this, every fresh isolated inference worker
+# (see inference_pool.py) cold-downloads them at request time, and concurrent downloads to
+# the same ~/.deepface/weights path race and crash the worker — see app/ml/face_encoder.py
+# and app/ml/preprocessing.py for where each is used.
+RUN python -c "\
+from deepface.modules import modeling; \
+modeling.build_model(task='face_detector', model_name='retinaface'); \
+modeling.build_model(task='facial_recognition', model_name='ArcFace'); \
+modeling.build_model(task='spoofing', model_name='Fasnet')"
 
 COPY . .
 
