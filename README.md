@@ -115,8 +115,8 @@ python -c "import secrets; print(secrets.token_urlsafe(36))"
 (`http://localhost:3001`, login `admin`/`admin`). All 4 backend services already expose
 `/metrics` (via `prometheus-fastapi-instrumentator`) and are scraped per
 [monitoring/prometheus.yml](monitoring/prometheus.yml); Grafana's datasource is
-auto-provisioned. See [docs/OBSERVABILITY_AND_CICD.md](docs/OBSERVABILITY_AND_CICD.md) for
-dashboards, alerting rules, and CI/CD.
+auto-provisioned. See [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) for dashboards, alerting
+rules, CI/CD, and Docker build optimization.
 
 ## Security
 
@@ -132,6 +132,5 @@ for the upload threat model, what's actually implemented today, and the open gap
 | [SECURITY.md](SECURITY.md) | Upload threat model: what's implemented, what's still open |
 | [services/risk-scoring-engine/LEDGER.md](services/risk-scoring-engine/LEDGER.md) | How the blockchain decision ledger works |
 | [PRODUCTION_IMPROVEMENTS.md](PRODUCTION_IMPROVEMENTS.md) | Production-hardening work done so far, and what's deliberately deferred |
-| [docs/OBSERVABILITY_AND_CICD.md](docs/OBSERVABILITY_AND_CICD.md) | Grafana dashboards, Prometheus alerting, GitHub Actions CI/CD |
-| [docs/DOCKER_OPTIMIZATION.md](docs/DOCKER_OPTIMIZATION.md) | Docker layer-caching so a code change doesn't force a full image rebuild |
+| [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) | Grafana dashboards, Prometheus alerting, GitHub Actions CI/CD, and Docker layer-caching so a code change doesn't force a full image rebuild |
 | [GRAPHIFY.md](GRAPHIFY.md) | The codebase knowledge-graph tool wired into this repo |
