@@ -11,6 +11,11 @@ pillow
 torch
 torchvision
 
+# src/module2 (trained EfficientNet-B3 tamper detector + guilloché detector) — not yet
+# wired into main.py's /screen, but its training/scoring code needs these.
+PyYAML>=6.0
+scikit-learn>=1.2.0
+
 # Circuit breaker for the risk-scoring-engine push (see risk_engine_breaker.py)
 aiobreaker>=1.2.0
 
