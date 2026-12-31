@@ -1,0 +1,54 @@
+# See docs/INFRASTRUCTURE.md Part 3 §5 — the VITE_*_SERVICE_URL env vars are build-time baked
+# into the browser bundle, NOT runtime env. This image must be built with relative paths
+# (/api/ocr, /api/forensics, /api/biometric, /api/risk) matching ingress.yaml's routes, not
+# absolute http://localhost:800X URLs — that's a build-time change to the image, not something
+# this Deployment's env block can fix at runtime.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: praman
+  labels:
+    app: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: frontend
+          image: ghcr.io/<org>/praman-frontend:latest
+          ports:
+            - containerPort: 3000
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 250m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /, port: 3000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: praman
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 3000
+      targetPort: 3000
+  type: ClusterIP

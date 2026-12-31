@@ -1,0 +1,52 @@
+# docs/INFRASTRUCTURE.md Part 3 §6: Anvil is a LOCAL DEV/DEMO test chain per LEDGER.md. Never
+# include this file in a production overlay — production points CHAIN_RPC_URL at Polygon Amoy
+# or a permissioned Besu network instead. This exists only for k8s dev/demo parity with
+# docker-compose.yml's anvil service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: anvil
+  namespace: praman
+spec:
+  selector:
+    app: anvil
+  ports:
+    - port: 8545
+      targetPort: 8545
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: anvil
+  namespace: praman
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: anvil
+  template:
+    metadata:
+      labels:
+        app: anvil
+    spec:
+      containers:
+        - name: anvil
+          image: ghcr.io/foundry-rs/foundry:stable   # same image docker-compose.yml pins
+          command: ["anvil", "--host", "0.0.0.0", "--chain-id", "31337", "--block-time", "2",
+                    "--state", "/anvil/state.json", "--state-interval", "10"]
+          ports:
+            - containerPort: 8545
+          volumeMounts:
+            - name: data
+              mountPath: /anvil
+          readinessProbe:
+            exec:
+              command: ["cast", "block-number", "--rpc-url", "http://localhost:8545"]
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+      volumes:
+        - name: data
+          emptyDir: {}   # ephemeral is fine — this is a local test chain, not real state

@@ -1,0 +1,32 @@
+# docs/INFRASTRUCTURE.md Part 3 §6: a Job, not a Deployment — this runs deploy_contract.py once
+# and exits (restart: "no" in docker-compose.yml). Applying a Deployment's "keep N replicas
+# running forever" model to a program designed to exit 0 would make Kubernetes relaunch it
+# forever, which is wrong for a one-time init step.
+#
+# risk-scoring-engine's own Deployment needs an initContainer that waits for this Job to
+# complete (k8s has no native Job -> Deployment ordering the way compose's
+# `depends_on: condition: service_completed_successfully` gives you) — not included here yet,
+# see the doc for why this is flagged as a real gap to solve, not glossed over.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ledger-deploy
+  namespace: praman
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: ledger-deploy
+          image: ghcr.io/<org>/praman-risk-scoring-engine:latest   # same image as
+                                                                     # risk-scoring-engine,
+                                                                     # built from
+                                                                     # services/risk-scoring-engine
+          command: ["python", "deploy_contract.py"]
+          env:
+            - name: CHAIN_RPC_URL
+              value: http://anvil:8545   # dev/demo only — see anvil-dev-only.yaml
+            - name: ANCHOR_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef: { name: praman-secrets, key: anchor-private-key }

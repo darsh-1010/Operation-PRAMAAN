@@ -1,0 +1,97 @@
+# ============================================================================
+# DO NOT CHANGE replicas BELOW 1 WITHOUT READING docs/INFRASTRUCTURE.md Part 3 §4 FIRST.
+#
+# biometric-matching's face-vector store (app/vector_db.py) is Milvus Lite — a single,
+# embedded, file-locked database, not a server. It does NOT support concurrent access from
+# more than one process (confirmed by reading vector_db.py and corroborated by Milvus's own
+# docs/a Zilliz deployment-mode writeup). docker-compose.yml already pins this service's
+# WEB_CONCURRENCY=1 for the exact same reason, inside a single container.
+#
+# Running replicas: 2+ here will NOT error loudly — it silently no-ops blacklist/watchlist
+# checks on whichever pod(s) can't acquire the file lock, which is worse than a crash because
+# nothing alerts on it. There is deliberately no HorizontalPodAutoscaler for this Deployment
+# (see k8s/hpa.yaml) — adding one would reintroduce exactly this failure mode under load.
+#
+# Fix this properly by migrating to a real Milvus server deployment (Milvus's own k8s Helm
+# chart / Milvus Operator) or a different vector DB, THEN raise replicas and add an HPA.
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: biometric-matching
+  namespace: praman
+  labels:
+    app: biometric-matching
+spec:
+  replicas: 1   # <-- pinned. See the block comment above before changing this.
+  selector:
+    matchLabels:
+      app: biometric-matching
+  template:
+    metadata:
+      labels:
+        app: biometric-matching
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8003"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: biometric-matching
+          image: ghcr.io/<org>/praman-biometric-matching:latest
+          ports:
+            - containerPort: 8003
+          env:
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: RISK_ENGINE_URL
+              value: http://risk-scoring-engine:8004
+            - name: EVIDENCE_DIR
+              value: /data/evidence
+            - name: WEB_CONCURRENCY
+              value: "1"   # same Milvus Lite file-lock reason as the replica pin above
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: praman-secrets, key: postgres-password }
+            - name: RISK_ENGINE_TOKEN
+              valueFrom:
+                # must equal risk-scoring-engine's RISK_TOKEN_BIOMETRIC
+                secretKeyRef: { name: praman-secrets, key: risk-token-biometric }
+            - name: EVIDENCE_KEY
+              valueFrom:
+                secretKeyRef: { name: praman-secrets, key: evidence-key }
+          volumeMounts:
+            - name: evidence
+              mountPath: /data/evidence
+          resources:
+            requests: { cpu: 1000m, memory: 2Gi }
+            limits: { cpu: 2000m, memory: 4Gi }
+          readinessProbe:
+            httpGet: { path: /metrics, port: 8003 }   # no dedicated /health today
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /metrics, port: 8003 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+      volumes:
+        - name: evidence
+          persistentVolumeClaim:
+            claimName: pramaan-evidence
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: biometric-matching
+  namespace: praman
+spec:
+  selector:
+    app: biometric-matching
+  ports:
+    - port: 8003
+      targetPort: 8003
+  type: ClusterIP

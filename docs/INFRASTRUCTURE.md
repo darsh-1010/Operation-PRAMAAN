@@ -803,6 +803,10 @@ Treat the non-docs.docker.com links as community corroboration, not a primary so
 
 # Part 3 — Kubernetes
 
+The manifests below are also realized as actual files under [`k8s/`](../k8s/) at the repo root
+— see [`k8s/README.md`](../k8s/README.md) for the full file list. The YAML in this section
+explains *why*; the files in `k8s/` are the thing you'd actually `kubectl apply`.
+
 **Should this repo be on Kubernetes at all right now? Not yet — and that's not a cop-out, here's
 the actual reasoning.** This is a 4-microservice FastAPI hackathon/demo project (SIH26188), one
 team, one `docker-compose.yml`, running on what reads like a single host or a laptop for demos.
@@ -1426,12 +1430,15 @@ this is inferred from general knowledge, not from checking each cloud's current 
 ### CPU-bound vs I/O-bound, per this repo's own code
 
 - **`biometric-matching`** (DeepFace calls) and **`ocr-consistency-check`** (PaddleOCR calls) are
-  CPU-bound inference — `PRODUCTION_IMPROVEMENTS.md` #1 explicitly built crash isolation around
-  PaddleOCR segfaulting during real CPU inference, and DeepFace model loading/inference is the
-  other documented CPU-heavy path. These two benefit most from horizontal scaling.
+  both CPU-bound inference — `PRODUCTION_IMPROVEMENTS.md` #1 explicitly built crash isolation
+  around PaddleOCR segfaulting during real CPU inference, and DeepFace model loading/inference is
+  the other documented CPU-heavy path. **Only `ocr-consistency-check` actually gets an HPA below**
+  — `biometric-matching` is CPU-bound too, but §4's Milvus Lite finding overrides that: it's
+  pinned to `replicas: 1` and explicitly has no autoscaler, because scaling it out would break
+  its face-vector store, not just add capacity.
 - **`visual-image-forensics`** sits in between today (CNN inference, likely CPU-bound once its
   own TODO — GPU inference, per `PRODUCTION_IMPROVEMENTS.md`'s deferred section — is implemented)
-  and should get the same HPA treatment as the other two detection modules.
+  and should get the same HPA treatment as `ocr-consistency-check`.
 - **`risk-scoring-engine`** is mostly I/O-bound orchestration — it waits on the 3 detection
   modules' pushed results, does fusion arithmetic (cheap), persists to Postgres, and runs the
   ledger's background anchoring loop. CPU utilization is the wrong scaling signal for it — a
@@ -1439,27 +1446,17 @@ this is inferred from general knowledge, not from checking each cloud's current 
 
 ### Concrete HPA YAML
 
+**`biometric-matching` deliberately has no HPA here.** It's the one service in §9's CPU-bound
+list that would otherwise get the same aggressive-scaling treatment as `ocr-consistency-check`
+below — but §4's Milvus Lite finding overrides that: its face-vector store is a single
+file-locked embedded database that cannot safely be read/written by more than one process.
+Pinning `replicas: 1` (`k8s/biometric-matching.yaml`) and adding an HPA here would directly
+contradict that — an HPA's entire job is to add replicas under load, which is exactly what must
+not happen to this service until it's migrated to a real Milvus server deployment. Revisit this
+once that migration is done, not before.
+
 ```yaml
-# biometric-matching: CPU-bound (DeepFace). Scale aggressively on CPU.
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
-  name: biometric-matching
-  namespace: praman
-spec:
-  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: biometric-matching }
-  minReplicas: 2
-  maxReplicas: 8
-  metrics:
-    - type: Resource
-      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
-    - type: Resource
-      resource: { name: memory, target: { type: Utilization, averageUtilization: 80 } }
-  behavior:
-    scaleUp: { stabilizationWindowSeconds: 30 }     # DeepFace cold-load is slow; don't thrash
-    scaleDown: { stabilizationWindowSeconds: 300 }  # avoid flapping down right after a burst
----
-# ocr-consistency-check: same shape, PaddleOCR is the CPU-bound call
+# ocr-consistency-check: CPU-bound (PaddleOCR). Scale aggressively on CPU.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -1467,6 +1464,21 @@ metadata:
   namespace: praman
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ocr-consistency-check }
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+# visual-image-forensics: same shape as ocr-consistency-check — CPU-bound CNN inference,
+# no shared-state constraint like biometric-matching's, safe to scale the same way.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: visual-image-forensics
+  namespace: praman
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: visual-image-forensics }
   minReplicas: 2
   maxReplicas: 8
   metrics:

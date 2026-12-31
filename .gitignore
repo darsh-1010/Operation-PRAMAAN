@@ -17,7 +17,7 @@ build/
 # os
 .DS_Store
 # macOS AppleDouble resource-fork files — generated constantly on this exFAT external drive
-# and break Docker's build-context sync (xattr read fails on exFAT), see docs/DOCKER_OPTIMIZATION.md
+# and break Docker's build-context sync (xattr read fails on exFAT), see docs/INFRASTRUCTURE.md
 ._*
 
 # graphify
@@ -28,3 +28,6 @@ dataset-raw/
 
 # Encrypted evidence written by local (non-docker) runs — see services/*/evidence.py
 .evidence/
+
+# real k8s secrets — k8s/secrets.example.yaml is the template, never commit a filled-in copy
+k8s/secrets.yaml
