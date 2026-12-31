@@ -1,0 +1,235 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>PRAMAN workflow</title>
+<style>
+  :root{--ink:#16202e;--dim:#5a6577;--line:#d5dbe5;--bg:#f4f6fa;
+        --blue:#2f5fd0;--blue-bg:#e8eefc;--green:#15803d;--green-bg:#e3f5e9;--amber:#b45309;--amber-bg:#fdf1dc;
+        --red:#c62a3a;--red-bg:#fbe6e8;--violet:#6d3fc0;--violet-bg:#efe8fb;--teal:#0f7a86;--teal-bg:#e0f4f5;--grey-bg:#eceff4}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:2000px;background:var(--bg);font-family:"Helvetica Neue",Arial,sans-serif;color:var(--ink);padding:48px 56px 56px}
+  h1{font-size:46px;letter-spacing:-.5px}
+  .sub{font-size:21px;color:var(--dim);margin-top:6px}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:28px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;max-width:760px}
+  .pill{font-size:15px;font-weight:700;padding:6px 12px;border-radius:999px}
+  .p-green{background:var(--green-bg);color:var(--green)} .p-amber{background:var(--amber-bg);color:var(--amber)}
+  .p-red{background:var(--red-bg);color:var(--red)} .p-blue{background:var(--blue-bg);color:var(--blue)}
+  .p-grey{background:var(--grey-bg);color:var(--dim)} .p-violet{background:var(--violet-bg);color:var(--violet)}
+  .step{display:grid;grid-template-columns:86px 1fr;gap:18px;margin-bottom:10px}
+  .num{width:70px;height:70px;border-radius:50%;background:var(--ink);color:#fff;font-size:32px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:6px}
+  .card{background:#fff;border:2px solid var(--line);border-radius:18px;padding:20px 24px}
+  .card h2{font-size:26px;margin-bottom:4px}
+  .card .why{font-size:17px;color:var(--dim);margin-bottom:14px}
+  .arrow{margin:0 0 10px 34px;height:34px;width:4px;background:var(--ink);position:relative}
+  .arrow:after{content:"";position:absolute;left:-9px;bottom:-4px;border:11px solid transparent;border-top:14px solid var(--ink)}
+  .arrow span{position:absolute;left:26px;top:4px;white-space:nowrap;font-size:16px;color:var(--dim);font-weight:600}
+  .row{display:grid;gap:14px}
+  .c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:1fr 1fr 1fr}.c4{grid-template-columns:repeat(4,1fr)}
+  .box{border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.38}
+  .box b.t{display:block;font-size:18px;margin-bottom:6px}
+  .box ul{padding-left:18px}.box li{margin:3px 0}
+  .blue{background:var(--blue-bg)}.green{background:var(--green-bg)}.amber{background:var(--amber-bg)}.red{background:var(--red-bg)}
+  .violet{background:var(--violet-bg)}.teal{background:var(--teal-bg)}.grey{background:var(--grey-bg)}
+  .mod{border-radius:16px;padding:16px;border:2px solid}
+  .mod>h3{font-size:22px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .m-ocr{border-color:#9db4ee;background:#f7f9ff}.m-for{border-color:#d9dde5;background:#fafbfc}.m-bio{border-color:#b9a3e6;background:#faf7ff}
+  .mini{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:15px;line-height:1.36;margin-bottom:9px}
+  .mini b{font-size:16px}
+  .ex{font-family:Menlo,monospace;font-size:13.5px;background:var(--grey-bg);border-radius:6px;padding:1px 6px;white-space:nowrap}
+  .tag{font-size:12.5px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:1px}
+  .t-rej{background:var(--red-bg);color:var(--red)}.t-rev{background:var(--amber-bg);color:var(--amber)}.t-ok{background:var(--green-bg);color:var(--green)}
+  .flow{display:flex;align-items:stretch;gap:0}
+  .flow .box{flex:1}
+  .flow .to{display:flex;align-items:center;font-size:28px;color:var(--dim);padding:0 8px}
+  .decide{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  .bands{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+  .band{border-radius:12px;padding:12px;text-align:center;font-size:15px}
+  .band b{display:block;font-size:20px;margin-bottom:3px}
+  .foot{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:22px}
+  .note{font-size:15px;color:var(--dim);margin-top:8px}
+</style></head>
+<body>
+
+<div class="top">
+  <div>
+    <h1>Operation PRAMAN — how one screening works</h1>
+    <div class="sub">AI-based fake identity &amp; document screening (SIH26188) · every feature, in the order a traveller's documents move through the system</div>
+  </div>
+  <div class="legend">
+    <span class="pill p-green">ACCEPT</span><span class="pill p-amber">MANUAL REVIEW (officer decides)</span>
+    <span class="pill p-red">REJECT / FAIL</span><span class="pill p-grey">not built yet</span><span class="pill p-violet">blockchain</span>
+  </div>
+</div>
+
+<!-- 1 -->
+<div class="step"><div class="num">1</div><div class="card">
+  <h2>Officer captures the traveller at the checkpoint</h2>
+  <div class="why">Web app (frontend) — the only screen officers use</div>
+  <div class="row c4">
+    <div class="box blue"><b class="t">Pick the document type</b>Passport · Voter ID (EPIC) · Nepal Citizenship · Aadhaar / National ID · Visa · Driving Licence · Permit</div>
+    <div class="box blue"><b class="t">Photograph the document</b>Upload or webcam. For Aadhaar the hint says: <i>"QR sharp and ≥ ⅓ of the photo"</i> (smaller QRs can't be read)</div>
+    <div class="box blue"><b class="t">Live selfie — required</b>Camera only, no "upload" button, so a stored photo of someone else can't be used. <b>Run</b> stays disabled until both are captured.</div>
+    <div class="box grey"><b class="t">Browser safety checks</b>Real file type checked from its bytes (not the name) · max 15 MB · image must actually decode · huge "pixel bomb" images refused</div>
+  </div>
+</div></div>
+<div class="arrow"><span>asks the Risk Engine for a screening ID</span></div>
+
+<!-- 2 -->
+<div class="step"><div class="num">2</div><div class="card">
+  <h2>The server issues a one-time screening ID</h2>
+  <div class="why">Risk Scoring Engine · <span class="ex">POST /sessions</span></div>
+  <div class="row c3">
+    <div class="box teal">A fresh ID (UUID) is created by the server — never by the browser — and is valid for <b>1 hour</b>.</div>
+    <div class="box teal">Modules may only report results for IDs the server issued. <b>Made-up IDs are refused.</b></div>
+    <div class="box teal">Stops two tricks: inventing IDs, and re-using an old ID that already got ACCEPT for a different person.</div>
+  </div>
+</div></div>
+<div class="arrow"><span>the same files + ID go to all three checking modules at the same time (in parallel)</span></div>
+
+<!-- 3 -->
+<div class="step"><div class="num">3</div><div class="card">
+  <h2>Three modules check the submission, independently and in parallel</h2>
+  <div class="why">Each one: max 30 requests / minute per client · max 15 MB per file · never trusts the browser's checks, re-checks everything</div>
+  <div class="row" style="grid-template-columns:1.55fr .7fr 1fr">
+
+    <div class="mod m-ocr"><h3>Module 1 · Document OCR &amp; checks <span class="pill p-blue">ocr-consistency-check</span></h3>
+      <div class="row c2">
+        <div>
+          <div class="mini"><b>🔒 Keep the evidence</b><br>Every uploaded file is stored <b>encrypted (AES-256)</b> and its <b>SHA-256 fingerprint</b> is noted for the blockchain.</div>
+          <div class="mini"><b>📖 Read the text (OCR)</b><br>PaddleOCR runs in a <b>protected worker</b>. If it crashes → automatic switch to <b>Tesseract</b> for 10 min <span class="ex">OCR_FALLBACK_TESSERACT</span>. Nepali certificates read in Devanagari (<span class="ex">eng+nep</span>).</div>
+          <div class="mini"><b>🔎 What document is this?</b><br>Decided from the document itself, not the button clicked: QR code → issuer words ("आधार", "Election Commission", "नागरिकता") → number pattern. Mismatch with the chosen type <span class="tag t-rev">REVIEW</span></div>
+          <div class="mini"><b>🧮 Passport / visa MRZ</b><br>The two machine lines at the bottom: ICAO check digits recomputed. Wrong digit <span class="tag t-rej">REJECT</span> · MRZ unreadable <span class="tag t-rev">REVIEW</span> (never auto-accept)</div>
+          <div class="mini"><b>📅 Field checks</b><br>Expired document, missing name/number, printed text vs MRZ disagree → score goes down.</div>
+          <div class="mini"><b>🗂️ Several documents?</b><br>Name / DOB / gender must agree across all of them, else <span class="tag t-rej">REJECT</span></div>
+        </div>
+        <div>
+          <div class="mini" style="border:2px solid #f3b7bf"><b>🚨 Watchlist check</b><br>
+            <b>Document number</b> — exact, ignoring spaces/dashes: <span class="ex">b 6666-666</span> = <span class="ex">B6666666</span> <span class="tag t-rej">REJECT</span><br>
+            <b>Fuzzy name matching</b> — any word order, punctuation ignored, spelling variants and OCR slips allowed:<br>
+            <span class="ex">KHAN, DAWOOD</span> = <span class="ex">DAWOOD KHAN</span><br>
+            <span class="ex">MOHAMMED</span> ≈ <span class="ex">MOHAMMAD</span> · <span class="ex">TAR1Q</span> → <span class="ex">TARIQ</span><br>
+            then date of birth decides: same DOB <span class="tag t-rej">REJECT</span> · DOB unreadable <span class="tag t-rev">REVIEW</span> · different DOB → no hit</div>
+          <div class="mini" style="border:2px solid #b8cbf5"><b>🪪 Aadhaar</b><br>
+            1. Read the QR (zxing-cpp)<br>
+            2. Verify <b>UIDAI's digital signature</b> (RSA-2048) — proves the data came from UIDAI, untouched <span class="tag t-ok">STRONG</span><br>
+            3. Signed data vs printed card: last-4 digits, name, DOB. Genuine QR on someone else's card <span class="tag t-rej">REJECT</span><br>
+            4. Verhoeff check digit on the printed number<br>
+            5. Old unsigned QR / no QR / no certificate <span class="tag t-rev">REVIEW</span><br>
+            6. Number stored masked: <span class="ex">XXXXXXXX7058</span></div>
+          <div class="mini"><b>🗳️ Voter ID (EPIC)</b><br>Format <span class="ex">ABC1234567</span>; e-EPIC QR must match the printed number (QR is unsigned — consistency, not proof).</div>
+          <div class="mini"><b>📜 Nepal citizenship certificate</b><br>Devanagari digits read (<span class="ex">२७-०१-७२</span> → <span class="ex">27-01-72</span>). No central registry exists → always <span class="tag t-rev">REVIEW</span></div>
+        </div>
+      </div>
+      <div class="mini" style="margin-bottom:0"><b>💾 Saves its records</b> (sessions, documents, extracted fields, checks, watchlist hits, audit log) — database tables created/upgraded automatically on start-up, never deleting existing data.</div>
+    </div>
+
+    <div class="mod m-for"><h3>Module 2 · Image forensics <span class="pill p-grey">not built</span></h3>
+      <div class="mini"><b>Planned:</b> AI-generated image detection, splice / tamper detection, guilloché (security-pattern) check.</div>
+      <div class="mini"><b>Today:</b> honestly answers <b>"not checked"</b> (score empty) instead of a fake 100.</div>
+      <div class="mini">Effect: its 40 % weight is removed from the score and the case can be <b>at best MANUAL REVIEW</b>, never auto-ACCEPT.</div>
+    </div>
+
+    <div class="mod m-bio"><h3>Module 3 · Face / biometrics <span class="pill p-violet">biometric-matching</span></h3>
+      <div class="mini"><b>🔒 Keep the evidence</b><br>Selfie stored encrypted + fingerprint noted.</div>
+      <div class="mini"><b>🙂 Find the faces</b><br>In the selfie and in each document photo (detect, align, quality check). Selfie must be a still image.</div>
+      <div class="mini"><b>🎭 Liveness (anti-spoof)</b><br>Is the selfie a real person or a photo/screen held up? Clear spoof <span class="tag t-rej">REJECT</span> · uncertain <span class="tag t-rev">REVIEW</span></div>
+      <div class="mini"><b>🔗 Face match</b><br>Selfie vs document photo (ArcFace face fingerprints); several documents must also show the same face.</div>
+      <div class="mini"><b>No face match possible</b> (no selfie / no face found) → face score <b>0</b>, never a "neutral 50".</div>
+    </div>
+  </div>
+</div></div>
+<div class="arrow"><span>each module reports its result with its own secret token</span></div>
+
+<!-- 4 -->
+<div class="step"><div class="num">4</div><div class="card">
+  <h2>Results reach the Risk Engine — only from the right module</h2>
+  <div class="why">Risk Scoring Engine · <span class="ex">/flag-check</span> and <span class="ex">/submit-score</span></div>
+  <div class="row c4">
+    <div class="box teal"><b class="t">Secret token per module</b>No token / wrong token → refused (401). The OCR token can't send a face score (403).</div>
+    <div class="box teal"><b class="t">Checked at the door</b>Scores must be 0–100, fingerprints must be real SHA-256 values, ID must be issued in step 2 (else 409).</div>
+    <div class="box teal"><b class="t">Fingerprints collected</b>Each module's file fingerprints are kept with the case, ready to be sealed.</div>
+    <div class="box teal"><b class="t">Nobody stuck forever</b>A module that never answers within <b>5 minutes</b> → case goes to MANUAL REVIEW automatically.</div>
+  </div>
+</div></div>
+<div class="arrow"><span>as soon as enough is known, one decision is made</span></div>
+
+<!-- 5 -->
+<div class="step"><div class="num">5</div><div class="card">
+  <h2>One final decision</h2>
+  <div class="why">Risk Scoring Engine — hard stops first, then a weighted score</div>
+  <div class="decide">
+    <div>
+      <div class="box red" style="margin-bottom:10px"><b class="t">① Hard stop → REJECT immediately</b>Watchlist hit · wrong MRZ check digit · genuine Aadhaar QR on another person's card · documents disagree · clear spoof selfie. It doesn't wait for the other modules.</div>
+      <div class="box blue"><b class="t">② Otherwise, the weighted score</b>
+        <span class="ex">score = 25 % document OCR + 40 % forensics + 35 % face</span><br>
+        If forensics didn't run, its share is removed and the rest re-scaled (no free points).</div>
+      <div class="bands">
+        <div class="band green"><b>80–100</b>ACCEPT</div>
+        <div class="band amber"><b>40–79</b>MANUAL REVIEW</div>
+        <div class="band red"><b>0–39</b>FAIL</div>
+        <div class="band red"><b>hard stop</b>REJECTED</div>
+      </div>
+    </div>
+    <div class="box amber"><b class="t">③ Safety caps — an ACCEPT becomes MANUAL REVIEW when…</b>
+      <ul>
+        <li>forensics didn't check the images</li>
+        <li>a module says "a human must look" — e.g. Aadhaar QR unverifiable, Nepal certificate, possible watchlist name match, MRZ unreadable, document type mismatch, evidence not saved</li>
+        <li>a module timed out (5 min)</li>
+      </ul>
+      <div class="note">Example: document checks perfect (100), face match 0, forensics not run → (25×100 + 35×0) ÷ 60 = <b>42</b> → MANUAL REVIEW, never ACCEPT.</div>
+    </div>
+  </div>
+</div></div>
+<div class="arrow"><span>the decision is saved and sealed</span></div>
+
+<!-- 6 -->
+<div class="step"><div class="num">6</div><div class="card" style="border-color:#c9b5ef">
+  <h2>Blockchain audit trail — nobody can quietly change a decision</h2>
+  <div class="why">No names, numbers or photos ever go on the blockchain — only 32-byte fingerprints (DPDP-safe)</div>
+  <div class="flow">
+    <div class="box violet"><b class="t">a · Sealed record</b>Decision, score, reasons, time + the SHA-256 of every uploaded file, saved in Postgres.</div>
+    <div class="to">➜</div>
+    <div class="box violet"><b class="t">b · Fingerprint</b>The exact record is hashed (SHA-256) into a "leaf".</div>
+    <div class="to">➜</div>
+    <div class="box violet"><b class="t">c · Batch</b>Every 30 s (10 min in production) all new leaves are combined into one <b>Merkle root</b>.</div>
+    <div class="to">➜</div>
+    <div class="box violet"><b class="t">d · On-chain</b>The root is written to the <b>PramanAnchor</b> smart contract: only our key can write, batches strictly in order, never overwritten.</div>
+    <div class="to">➜</div>
+    <div class="box violet"><b class="t">e · Verify any time</b>Re-hash the record, rebuild the root, compare with the chain:<br>
+      <span class="tag t-ok">VERIFIED</span> <span class="tag t-rej">TAMPERED</span> <span class="tag t-rev">PENDING</span></div>
+  </div>
+  <div class="note">Catches: an edited decision ("REJECTED" changed to "PASS"), a rewritten record, a deleted record, a changed evidence file. Worker is crash-safe: retries, never double-writes, halts loudly if the chain and database disagree.</div>
+</div></div>
+<div class="arrow"><span>shown to the officer</span></div>
+
+<!-- 7 -->
+<div class="step"><div class="num">7</div><div class="card">
+  <h2>The officer sees the result</h2>
+  <div class="why">Web app</div>
+  <div class="row c4">
+    <div class="box green"><b class="t">Decision panel</b>ACCEPT / MANUAL REVIEW / REJECT + risk score + plain-language reasons.</div>
+    <div class="box green"><b class="t">Per-module cards</b>What each module found; "Not assessed" and "Officer review required" shown clearly.</div>
+    <div class="box violet"><b class="t">Blockchain audit card</b>6-step chain of custody with ✓ / ✗, transaction link, the cryptographic proof.</div>
+    <div class="box violet"><b class="t">Blockchain Ledger tab</b>Network status, all anchored batches, verify any screening by its ID.</div>
+  </div>
+</div></div>
+
+<div class="foot">
+  <div class="card">
+    <h2 style="font-size:22px;margin-bottom:10px">🛡️ Protections running underneath</h2>
+    <div class="row c2" style="font-size:15.5px;line-height:1.45">
+      <div>• Secret token per module + server-issued IDs<br>• Rate limit 30 requests/min per client<br>• 15 MB upload cap, real-format checks everywhere<br>• Crash isolation for OCR and face models</div>
+      <div>• Evidence encrypted at rest (AES-256-GCM)<br>• Aadhaar numbers masked to last 4 digits<br>• No personal data on the blockchain<br>• Public dev key refused on any real chain</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:22px;margin-bottom:10px">🚧 Not working yet / needs action</h2>
+    <div style="font-size:15.5px;line-height:1.45">
+      • <b>Forensics module</b> not built → every case capped at review<br>
+      • <b>UIDAI certificates</b> must be installed for Aadhaar signatures<br>
+      • On Mac, backup OCR can't read passport MRZ lines<br>
+      • Face match not yet tested with a real face · officer login not built
+    </div>
+  </div>
+</div>
+
+</body></html>

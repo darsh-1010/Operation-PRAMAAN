@@ -1,0 +1,81 @@
+# See docs/INFRASTRUCTURE.md Part 3 §2.4 — deltas table, realized as a full manifest here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ocr-consistency-check
+  namespace: praman
+  labels:
+    app: ocr-consistency-check
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ocr-consistency-check
+  template:
+    metadata:
+      labels:
+        app: ocr-consistency-check
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8001"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: ocr-consistency-check
+          image: ghcr.io/<org>/praman-ocr-consistency-check:latest
+          ports:
+            - containerPort: 8001
+          env:
+            - name: DATABASE_URL
+              value: ""   # blanks .env's own 127.0.0.1 default so db.py falls through to POSTGRES_*
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: RISK_ENGINE_URL
+              value: http://risk-scoring-engine:8004
+            - name: EVIDENCE_DIR
+              value: /data/evidence
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: praman-secrets, key: postgres-password }
+            - name: RISK_ENGINE_TOKEN
+              valueFrom:
+                # must equal risk-scoring-engine's RISK_TOKEN_OCR — same Secret key, see secrets.example.yaml
+                secretKeyRef: { name: praman-secrets, key: risk-token-ocr }
+            - name: EVIDENCE_KEY
+              valueFrom:
+                secretKeyRef: { name: praman-secrets, key: evidence-key }
+          volumeMounts:
+            - name: evidence
+              mountPath: /data/evidence
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: 1000m, memory: 2Gi }
+          readinessProbe:
+            httpGet: { path: /metrics, port: 8001 }   # no dedicated /health today — see the doc
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /metrics, port: 8001 }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+      volumes:
+        - name: evidence
+          persistentVolumeClaim:
+            claimName: pramaan-evidence
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ocr-consistency-check
+  namespace: praman
+spec:
+  selector:
+    app: ocr-consistency-check
+  ports:
+    - port: 8001
+      targetPort: 8001
+  type: ClusterIP

@@ -1,0 +1,63 @@
+# See docs/INFRASTRUCTURE.md Part 3 §4 — a managed Postgres is the better real recommendation
+# for this repo's scale; this StatefulSet is here for the data-residency case where self-hosting
+# is required instead.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: praman
+spec:
+  clusterIP: None   # headless — gives the StatefulSet pod its stable DNS identity
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: praman
+spec:
+  serviceName: postgres
+  replicas: 1   # single primary — no HA/read-replica setup in this repo today
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine   # same tag docker-compose.yml already pins
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: postgres
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: praman-secrets, key: postgres-password }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]   # same check compose's healthcheck uses
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: 1000m, memory: 1Gi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi

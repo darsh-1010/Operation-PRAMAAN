@@ -1,0 +1,19 @@
+# Shared by ocr-consistency-check (2 replicas) and biometric-matching (1 replica) — same
+# /data/evidence mount docker-compose.yml's pramaan-evidence volume gives both services today.
+#
+# IMPORTANT: with more than one ocr-consistency-check replica, pods can land on different
+# nodes, which needs a storage class that supports ReadWriteMany (e.g. EFS/Filestore/Azure
+# Files) — most default cluster storage classes (EBS gp2/gp3, GCE PD) are ReadWriteOnce only
+# and will fail to multi-attach across nodes. Check your cluster's storage class before
+# applying this with replicas > 1, or pin ocr-consistency-check to 1 replica too if no RWX
+# class is available (not researched in depth in docs/INFRASTRUCTURE.md — flagging as a gap).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pramaan-evidence
+  namespace: praman
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 20Gi

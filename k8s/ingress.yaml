@@ -1,0 +1,30 @@
+# See docs/INFRASTRUCTURE.md Part 3 §5 — without this, the frontend's browser-side JavaScript
+# cannot reach any backend service: ClusterIP + cluster DNS is not reachable from a browser,
+# even though the browser loaded its page from this same cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: praman-ingress
+  namespace: praman
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api/risk(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend: { service: { name: risk-scoring-engine, port: { number: 8004 } } }
+          - path: /api/ocr(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend: { service: { name: ocr-consistency-check, port: { number: 8001 } } }
+          - path: /api/forensics(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend: { service: { name: visual-image-forensics, port: { number: 8002 } } }
+          - path: /api/biometric(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend: { service: { name: biometric-matching, port: { number: 8003 } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: frontend, port: { number: 3000 } } }

@@ -1,0 +1,33 @@
+groups:
+  - name: praman-critical
+    rules:
+      # README.md's own documented footgun: a blank RISK_ENGINE_TOKEN makes
+      # risk-scoring-engine 503 every single submission with no obvious frontend error.
+      - alert: ModuleReportsRejectedByRiskEngine
+        expr: |
+          sum by (job) (rate(http_request_duration_seconds_count{status="503"}[5m])) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is getting 503s — check RISK_ENGINE_TOKEN / RISK_TOKEN_* match (see README's auth note)"
+
+      # LEDGER.md: "a decision that never reached the audit table can never be anchored" —
+      # this is the exact metric its own docs say to alert on.
+      - alert: LedgerAuditPersistFailures
+        expr: praman_audit_persist_failures_total > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "risk-scoring-engine failed to persist a finalized decision to the audit table — investigate before anchoring it is even possible"
+
+      # A service that's scraped but returning no samples at all is down, mis-starting, or the
+      # network between it and Prometheus is broken — different from "slow" or "erroring".
+      - alert: ServiceDown
+        expr: up{job=~"ocr-consistency-check|visual-image-forensics|biometric-matching|risk-scoring-engine"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is not reachable by Prometheus (container down, crashed, or didn't bind to 0.0.0.0)"

@@ -1,0 +1,45 @@
+# See docs/INFRASTRUCTURE.md Part 3 §9.
+#
+# biometric-matching is DELIBERATELY ABSENT from this file. It's CPU-bound inference too
+# (DeepFace), but its Milvus Lite face-vector store cannot handle more than one process — see
+# the block comment at the top of biometric-matching.yaml and docs/INFRASTRUCTURE.md Part 3 §4.
+# An HPA's entire job is to add replicas under load, which would directly reintroduce that
+# failure mode. Do not add one here until biometric-matching has migrated off Milvus Lite.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ocr-consistency-check
+  namespace: praman
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ocr-consistency-check }
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: visual-image-forensics
+  namespace: praman
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: visual-image-forensics }
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: risk-scoring-engine
+  namespace: praman
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: risk-scoring-engine }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 85 } }   # high: only scale on genuine saturation
